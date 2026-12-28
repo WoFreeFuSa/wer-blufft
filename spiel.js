@@ -30,12 +30,14 @@
     return ids[ids.length - 1];
   }
 
-  const enttarnt = (impostors, verdacht) => impostors.every(id => verdacht.includes(id));
+  const enttarnte = (impostors, gewaehlt) => impostors.filter(id => gewaehlt.includes(id));
 
-  // Wort erraten: nur die Impostors punkten (je 2). Sonst: entwischt 1 je Impostor, enttarnt 1 für alle anderen.
-  function punkte(ids, impostors, istEnttarnt, wortErraten) {
+  // Wort erraten: nur die Impostors punkten (je 2).
+  // Sonst zählt jeder Impostor für sich: entwischt 1, enttarnt 0. Alle anderen bekommen 1, wenn alle Impostors enttarnt sind.
+  function punkte(ids, impostors, erwischt, wortErraten) {
+    const alleEnttarnt = impostors.every(id => erwischt.includes(id));
     return Object.fromEntries(ids.map(id =>
-      [id, impostors.includes(id) ? (wortErraten ? 2 : istEnttarnt ? 0 : 1) : (istEnttarnt && !wortErraten ? 1 : 0)]));
+      [id, impostors.includes(id) ? (wortErraten ? 2 : erwischt.includes(id) ? 0 : 1) : (alleEnttarnt && !wortErraten ? 1 : 0)]));
   }
 
   // ---------- Virtuelle Mitspieler ----------
@@ -96,7 +98,7 @@
     return { gewaehlt: null, gleich: rang.filter(e => e[1] >= grenze).map(e => e[0]) };
   }
 
-  const api = { VAGE, NAMEN, botHinweis, botStimme, botTipp, auszaehlen, zufall, maxImpostors, waehleWort, waehleImpostors, waehleStart, enttarnt, punkte };
+  const api = { VAGE, NAMEN, botHinweis, botStimme, botTipp, auszaehlen, zufall, maxImpostors, waehleWort, waehleImpostors, waehleStart, enttarnte, punkte };
   root.SPIEL = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

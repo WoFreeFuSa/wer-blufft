@@ -21,7 +21,7 @@
   }
 
   // ---------- Zustand ----------
-  let ansicht = 'start', botTakt = null, gruppe = null, entwurf = null, fehler = '', r = null, uhrTakt = null;
+  let gezeigt = -Infinity, ansicht = 'start', botTakt = null, gruppe = null, entwurf = null, fehler = '', r = null, uhrTakt = null;
   const farbe = id => FARBEN[gruppe.spieler.findIndex(s => s.id === id) % FARBEN.length];
   const name = id => gruppe.spieler.find(s => s.id === id).name;
   const namen = ids => new Intl.ListFormat('de').format(ids.map(name));
@@ -56,7 +56,7 @@
       <li>Diskutiert. Zeigt dann bei drei gleichzeitig auf eine Person.</li>
       <li>Nach der Auflösung darf der Impostor das Wort einmal raten.</li></ol>
       <h2>Virtuelle Mitspieler</h2><p>Bis zu vier Figuren mit Antenne spielen mit. Sie geben Hinweise, stimmen ab und können Impostor sein. Mit zwei von ihnen kannst du auch allein spielen.</p>
-      <h2>Punkte</h2><p>Impostor enttarnt: <b>1 Punkt</b> für alle anderen.</p><p>Impostor entwischt: <b>1 Punkt</b> für den Impostor.</p><p>Impostor errät das Wort: <b>2 Punkte</b> für ihn, die anderen gehen leer aus.</p></div></section>`,
+      <h2>Punkte</h2><p>Impostor enttarnt: <b>1 Punkt</b> für alle anderen.</p><p>Impostor entwischt: <b>1 Punkt</b> für den Impostor.</p><p>Impostor errät das Wort: <b>2 Punkte</b> für ihn, die anderen gehen leer aus.</p><p class="text">Bei mehreren Impostors zählt jeder für sich: Wer enttarnt wird, bekommt nichts, wer entwischt, 1 Punkt. Die anderen punkten nur, wenn alle enttarnt sind. Zum Raten habt ihr zusammen einen Versuch.</p></div></section>`,
 
     gruppe: () => `<section class="bild">${kopf('<button data-tun="start">Zurück</button>', `${entwurf.spieler.length} von ${MAX}`)}<div class="inhalt"><h1>Wer ist dabei?</h1>
       <label class="feld" for="gname">Name der Gruppe</label><input type="text" id="gname" maxlength="24" value="${esc(entwurf.name)}" autocomplete="off">
@@ -83,7 +83,7 @@
 
     karte: () => { const id = r.menschen[r.dran]; return `<section class="bild" style="--grund:${farbe(id)}">${kopf(abbruch, esc(name(id)))}<div class="inhalt"><button class="karte" id="karte" aria-live="polite">${karteZu()}</button></div><div class="fuss"><button class="knopf" data-tun="gesehen" id="gesehen" disabled>${r.solo ? 'Gemerkt, los geht’s' : 'Gemerkt, weitergeben'}</button><button class="knopf leise" data-tun="unbekannt" id="unbekannt" disabled>Kenn ich nicht</button></div></section>`; },
 
-    hinweise: () => { const i = r.reihe.indexOf(r.start), folge = [...r.reihe.slice(i), ...r.reihe.slice(0, i)]; return `<section class="bild gelbbild">${kopf(abbruch, `${daten.einst.runden} ${daten.einst.runden === 1 ? 'Runde' : 'Runden'} reihum`)}<div class="inhalt" style="justify-content:center"><p>Den ersten Hinweis gibt</p><div class="riesig" ${passend(name(r.start), 76, 640)}>${esc(name(r.start))}</div><p class="text">Jeder sagt genau ein Wort. Das ist die Reihenfolge:</p><ol class="reihe">${folge.map(id => `<li>${esc(name(id))}</li>`).join('')}</ol></div><div class="fuss"><button class="knopf" data-tun="diskussion">Alle Hinweise sind raus</button></div></section>`; },
+    hinweise: () => { const i = r.reihe.indexOf(r.start), folge = [...r.reihe.slice(i), ...r.reihe.slice(0, i)]; return `<section class="bild gelbbild">${kopf(abbruch, `${daten.einst.runden} ${daten.einst.runden === 1 ? 'Runde' : 'Runden'} reihum`)}<div class="inhalt zentriert"><p>Den ersten Hinweis gibt</p><div class="riesig" ${passend(name(r.start), 76, 640)}>${esc(name(r.start))}</div><p class="text">Jeder sagt genau ein Wort. Das ist die Reihenfolge:</p><ol class="reihe">${folge.map(id => `<li>${esc(name(id))}</li>`).join('')}</ol></div><div class="fuss"><button class="knopf" data-tun="diskussion">Alle Hinweise sind raus</button></div></section>`; },
 
     gespraech: () => {
       const id = zugVon(), n = r.folge.length, runde = Math.min(daten.einst.runden, Math.floor(r.log.length / n) + 1), dran = id && !istBot(id);
@@ -94,23 +94,24 @@
 
     diskussion: () => `<section class="bild korallbild">${kopf(abbruch)}<div class="inhalt mitte"><h1>Wer war’s?</h1>${daten.einst.minuten ? `<div class="uhr" style="margin-top:26px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle class="rest" id="rest" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100"/></svg><div class="riesig" id="zeit" role="timer"></div></div><div class="zeitknoepfe"><button class="knopf leise" data-tun="pause" id="pause">Pause</button><button class="knopf leise" data-tun="mehr">+30 Sek.</button></div>` : '<p class="text">Fragt nach, zweifelt, verteidigt euch.</p>'}${spuren()}</div><div class="fuss"><button class="knopf" data-tun="abstimmen">Zur Abstimmung</button></div></section>`,
 
-    abstimmung: () => { const k = r.impostors.length, fertig = r.verdacht.length === k && (r.solo || !r.bots.length || r.stimmen), ich = r.solo && r.menschen[0], zahl = id => Object.values(r.stimmen || {}).flat().filter(x => x === id).length; return `<section class="bild minzbild">${kopf(abbruch, k > 1 ? `${r.verdacht.length} von ${k} gewählt` : '')}<div class="inhalt"><h1>${r.stichwahl ? 'Stichwahl!' : 'Eins, zwei, drei!'}</h1><p class="text">${r.solo ? (r.stichwahl ? 'Gleichstand! Wähle noch einmal.' : 'Wen verdächtigst du? Die anderen stimmen gleichzeitig ab.') + (k > 1 ? ` Wähle ${k}.` : '') : (r.stichwahl ? 'Zeigt noch einmal, nur auf die Personen mit gleich vielen Stimmen.' : 'Zeigt alle gleichzeitig.') + (r.bots.length ? (r.stimmen ? ' Die Stimmen der virtuellen Mitspieler stehen dabei, zählt sie mit.' : ' Deckt danach die virtuellen Stimmen auf.') : '')} ${r.solo ? '' : k > 1 ? `Tippt dann die ${k} Personen mit den meisten Stimmen an.` : 'Tippt dann an, wer die meisten Stimmen hat.'}</p><div class="verdacht">${r.kandidaten.filter(id => id !== ich).map(id => `<button data-tun="verdacht" data-id="${id}" aria-pressed="${r.verdacht.includes(id)}">${figur(id)}${esc(name(id))}${r.bots.length && gesagt(id) ? `<small>${esc(gesagt(id))}</small>` : ''}${!r.solo && zahl(id) ? `<em>${zahl(id)} virtuelle ${zahl(id) > 1 ? 'Stimmen' : 'Stimme'}</em>` : ''}</button>`).join('')}</div></div><div class="fuss">${r.bots.length && !r.solo && !r.stimmen ? '<button class="knopf" data-tun="botstimmen">Virtuelle Stimmen zeigen</button>' : `<button class="knopf" data-tun="aufloesen" ${fertig ? '' : 'disabled'}>${r.solo ? 'Abstimmen' : 'Auflösen'}</button>${r.solo ? '' : `<button class="knopf leise" data-tun="gleichstand">${r.stichwahl ? 'Wieder Gleichstand' : 'Gleichstand'}</button>`}`}</div></section>`; },
+    abstimmung: () => { const k = r.impostors.length, fertig = r.verdacht.length === k && (r.solo || !r.bots.length || r.stimmen), ich = r.solo && r.menschen[0], zahl = id => Object.values(r.stimmen || {}).flat().filter(x => x === id).length; return `<section class="bild minzbild">${kopf(abbruch, k > 1 ? `${r.verdacht.length} von ${k} gewählt` : '')}<div class="inhalt"><h1>${r.stichwahl ? 'Stichwahl!' : 'Eins, zwei, drei!'}</h1><p class="text">${r.solo ? (r.stichwahl ? 'Gleichstand! Wähle noch einmal.' : 'Wen verdächtigst du? Die anderen stimmen gleichzeitig ab.') + (k > 1 ? ` Wähle ${k}.` : '') : (r.stichwahl ? 'Zeigt noch einmal, nur auf die Personen mit gleich vielen Stimmen.' : 'Zeigt alle gleichzeitig.') + (r.bots.length ? (r.stimmen ? ' Die Stimmen der virtuellen Mitspieler stehen dabei, zählt sie mit.' : ' Deckt danach die virtuellen Stimmen auf.') : '')} ${r.solo ? '' : k > 1 ? `Tippt dann die ${k} Personen mit den meisten Stimmen an.${r.stichwahl ? ' Bei erneutem Gleichstand nur die, die eindeutig gewählt sind.' : ''}` : 'Tippt dann an, wer die meisten Stimmen hat.'}</p><div class="verdacht">${r.kandidaten.filter(id => id !== ich).map(id => `<button data-tun="verdacht" data-id="${id}" aria-pressed="${r.verdacht.includes(id)}">${figur(id)}${esc(name(id))}${r.bots.length && gesagt(id) ? `<small>${esc(gesagt(id))}</small>` : ''}${!r.solo && zahl(id) ? `<em>${zahl(id)} virtuelle ${zahl(id) > 1 ? 'Stimmen' : 'Stimme'}</em>` : ''}</button>`).join('')}</div></div><div class="fuss">${r.bots.length && !r.solo && !r.stimmen ? '<button class="knopf" data-tun="botstimmen">Virtuelle Stimmen zeigen</button>' : `<button class="knopf" data-tun="aufloesen" ${fertig ? '' : 'disabled'}>${r.solo ? 'Abstimmen' : 'Auflösen'}</button>${r.solo ? '' : `<button class="knopf leise" data-tun="gleichstand">${r.stichwahl ? 'Wieder Gleichstand' : 'Gleichstand'}</button>`}`}</div></section>`; },
 
-    aufloesung: () => { const viele = r.impostors.length > 1, nurBots = r.impostors.every(istBot), treffer = r.tipp === r.wort; return `<section class="bild ${r.enttarnt ? 'minzbild' : 'korallbild'}">${kopf(abbruch)}<div class="inhalt mitte"><div class="taeter ${viele ? 'viele' : ''}">${r.impostors.map(id => `<div>${figur(id, true)}</div>`).join('')}</div><h1>${r.enttarnt ? 'Enttarnt!' : 'Entwischt!'}</h1><p class="text">${viele ? 'Die Impostors waren' : 'Der Impostor war'} <b>${esc(namen(r.impostors))}</b>.</p>${r.solo && !r.wortOffen ? `<ul class="spuren">${stimmenText()}</ul>` : ''}
+    aufloesung: () => { const viele = r.impostors.length > 1, nurBots = r.impostors.every(istBot), treffer = r.tipp === r.wort; return `<section class="bild ${r.enttarnt ? 'minzbild' : 'korallbild'}">${kopf(abbruch)}<div class="inhalt mitte"><div class="taeter ${viele ? 'viele' : ''}">${r.impostors.map(id => `<div>${figur(id, true)}${viele ? `${esc(name(id))}<small>${r.erwischt.includes(id) ? 'enttarnt' : 'entwischt'}</small>` : ''}</div>`).join('')}</div><h1>${r.enttarnt ? (viele ? 'Alle enttarnt!' : 'Enttarnt!') : r.erwischt.length ? 'Nicht alle enttarnt!' : 'Entwischt!'}</h1>${viele ? '' : `<p class="text">Der Impostor war <b>${esc(namen(r.impostors))}</b>.</p>`}${r.solo ? `<ul class="spuren">${stimmenText()}</ul>` : ''}
       ${r.wortOffen ? `<div class="zettel"><p>Das Wort war</p><div class="wort" ${passend(r.wort.wort, 40, 540)}>${esc(r.wort.wort)}</div></div><p class="text">${nurBots ? `${esc(name(r.impostors[0]))} tippt auf <b>${esc(r.tipp.wort)}</b>. ${treffer ? 'Richtig!' : 'Falsch!'}` : `<b>${r.solo ? 'Hast du' : viele ? 'Haben sie' : 'Hat der Impostor'} es erraten?</b>`}</p>` : nurBots ? `<p class="text">${esc(name(r.impostors[0]))} darf das geheime Wort noch raten.</p>` : `<p class="text">${viele ? 'Ihr habt zusammen einen Versuch. Sagt laut' : 'Du hast einen Versuch. Sag laut'}, wie das geheime Wort heißt.</p>`}</div>
       <div class="fuss">${nurBots ? (r.wortOffen ? `<button class="knopf" data-tun="erraten" data-wert="${+treffer}">Zu den Punkten</button>` : '<button class="knopf" data-tun="bottipp">Tipp aufdecken</button>') : r.wortOffen ? '<button class="knopf" data-tun="erraten" data-wert="1">Ja, erraten</button><button class="knopf leise" data-tun="erraten" data-wert="0">Nein, falsch</button>' : '<button class="knopf" data-tun="wortzeigen">Tipp steht, Wort zeigen</button>'}</div></section>`; },
 
     punkte: () => {
       const p = gruppe.punkte, max = Math.max(1, ...Object.values(p)), liste = [...gruppe.spieler].sort((a, b) => p[b.id] - p[a.id]);
-      const titel = !r.enttarnt && r.erraten ? 'Perfekt geblufft!' : r.enttarnt && r.erraten ? 'Erwischt, aber schlau!' : r.enttarnt ? 'Die Gruppe punktet!' : 'Entwischt!';
-      const viele = r.impostors.length > 1, text = r.erraten ? `Wort erraten: Nur ${viele ? 'die Impostors punkten' : 'der Impostor punktet'}.` : r.enttarnt ? 'Impostor enttarnt, Wort nicht erraten.' : 'Gut geblufft, auch ohne das Wort zu kennen.';
-      return `<section class="bild punkte">${kopf('<button data-tun="start">Zum Start</button>', esc(gruppe.name))}<div class="inhalt"><h1>${titel}</h1>${text ? `<p class="text">${text}</p>` : ''}<ol class="tabelle">${liste.map(s => `<li style="--farbe:${farbe(s.id)}"><i class="balken" style="--breite:${p[s.id] / max * 100}%"></i>${blase('#fff', r.impostors.includes(s.id), false, s.virtuell)}<span class="name">${esc(s.name)}</span>${r.plus[s.id] ? `<span class="plus">+${r.plus[s.id]}</span>` : ''}<span class="summe">${p[s.id]}</span></li>`).join('')}</ol></div><div class="fuss"><button class="knopf gelb" data-tun="runde">Nächste Runde</button><button class="knopf leise" data-tun="nullen">Punkte auf null</button></div></section>`;
+      const titel = !r.enttarnt && r.erraten ? 'Perfekt geblufft!' : r.enttarnt && r.erraten ? 'Erwischt, aber schlau!' : r.enttarnt ? 'Die Gruppe punktet!' : r.erwischt.length ? 'Nicht alle enttarnt!' : 'Entwischt!';
+      const viele = r.impostors.length > 1, text = r.erraten ? `Wort erraten: Nur ${viele ? 'die Impostors punkten' : 'der Impostor punktet'}.` : r.enttarnt ? `${namen(r.impostors)} enttarnt, Wort nicht erraten.` : r.erwischt.length ? `${namen(r.erwischt)} enttarnt: keine Punkte. ${namen(r.impostors.filter(id => !r.erwischt.includes(id)))} entwischt: ${r.impostors.length - r.erwischt.length > 1 ? 'je ' : ''}1 Punkt.` : `${namen(r.impostors)} entwischt, Wort nicht erraten.`;
+      return `<section class="bild punkte">${kopf('<button data-tun="start">Zum Start</button>', esc(gruppe.name))}<div class="inhalt"><h1>${titel}</h1>${text ? `<p class="text">${esc(text)}</p>` : ''}<ol class="tabelle">${liste.map(s => `<li style="--farbe:${farbe(s.id)}"><i class="balken" style="--breite:${p[s.id] / max * 100}%"></i>${blase('#fff', r.impostors.includes(s.id), false, s.virtuell)}<span class="name">${esc(s.name)}</span>${r.plus[s.id] ? `<span class="plus">+${r.plus[s.id]}</span>` : ''}<span class="summe">${p[s.id]}</span></li>`).join('')}</ol></div><div class="fuss"><button class="knopf gelb" data-tun="runde">Nächste Runde</button><button class="knopf leise" data-tun="nullen">Punkte auf null</button></div></section>`;
     }
   };
 
   function zeige(v, rollen = true) {
     const alt = rollen ? 0 : $app.querySelector('.inhalt')?.scrollTop || 0;
     clearInterval(uhrTakt); clearTimeout(botTakt);
+    if (rollen) gezeigt = performance.now();
     ansicht = v; $app.innerHTML = V[v]();
     $app.querySelector('.inhalt').scrollTop = alt;
     if (v === 'karte') karteVerbinden();
@@ -183,13 +184,16 @@
   function soloAuszaehlen() {
     const ich = r.menschen[0]; botsStimmen(); r.stimmen[ich] = r.verdacht;
     const { gewaehlt, gleich } = SPIEL.auszaehlen(Object.values(r.stimmen), r.impostors.length);
-    if (gewaehlt) { r.verdacht = gewaehlt; return loese(SPIEL.enttarnt(r.impostors, gewaehlt)); }
-    if (r.stichwahl) return loese(false);
+    if (gewaehlt) { r.verdacht = gewaehlt; return loese(gewaehlt); }
+    if (r.stichwahl) return loese([]);
     r.stichwahl = true; r.verdacht = []; r.kandidaten = r.reihe.filter(id => gleich.includes(id)); zeige('abstimmung');
   }
   const stimmenText = () => Object.entries(r.stimmen || {}).map(([id, l]) => `<li><b>${esc(name(id))}</b> für ${esc(namen(l))}</li>`).join('');
   const spuren = () => (r.bots.length ? `<ul class="spuren">${r.reihe.filter(gesagt).map(id => `<li><b>${esc(name(id))}</b> ${esc(gesagt(id))}</li>`).join('')}</ul>` : '');
-  function loese(enttarnt) { r.enttarnt = enttarnt; zeige('aufloesung'); }
+  function loese(gewaehlt) {
+    r.erwischt = SPIEL.enttarnte(r.impostors, gewaehlt); r.enttarnt = r.erwischt.length === r.impostors.length;
+    zeige('aufloesung');
+  }
 
   function entwurfLesen() {
     entwurf.name = document.getElementById('gname').value;
@@ -259,13 +263,14 @@
       r.verdacht = r.verdacht.includes(d.id) ? r.verdacht.filter(x => x !== d.id) : [...r.verdacht, d.id].slice(-k);
       zeige('abstimmung', false);
     },
-    gleichstand: () => { if (r.stichwahl) return loese(false); r.stichwahl = true; r.verdacht = []; zeige('abstimmung'); },
-    aufloesen: () => (r.solo ? soloAuszaehlen() : loese(SPIEL.enttarnt(r.impostors, r.verdacht))),
+    gleichstand: () => { if (r.stichwahl) return loese(r.impostors.length > 1 ? r.verdacht : []); r.stichwahl = true; r.verdacht = []; zeige('abstimmung'); },
+    aufloesen: () => (r.solo ? soloAuszaehlen() : loese(r.verdacht)),
     botstimmen: () => { botsStimmen(); zeige('abstimmung', false); },
     bottipp: () => { r.tipp = SPIEL.botTipp(lage(r.impostors[0])); r.wortOffen = true; zeige('aufloesung'); },
     wortzeigen: () => { r.wortOffen = true; zeige('aufloesung'); },
     erraten: d => {
-      r.erraten = d.wert === '1'; r.plus = SPIEL.punkte(r.reihe, r.impostors, r.enttarnt, r.erraten);
+      if (r.plus) return; // jede Runde zählt genau einmal
+      r.erraten = d.wert === '1'; r.plus = SPIEL.punkte(r.reihe, r.impostors, r.erwischt, r.erraten);
       for (const id of r.reihe) gruppe.punkte[id] += r.plus[id];
       speichern(); zeige('punkte');
     },
@@ -274,7 +279,7 @@
 
   $app.addEventListener('click', e => {
     const b = e.target.closest('[data-tun]');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || performance.now() - gezeigt < 350) return; // Doppeltipp darf keinen Bildschirm überspringen
     const { tun, id, wert } = b.dataset;
     TUN[tun](b.dataset);
     // Tastaturfokus nach dem Neuzeichnen erhalten
